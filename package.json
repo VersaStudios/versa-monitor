@@ -1,0 +1,12 @@
+{
+  "name": "versa-monitor",
+  "version": "1.0.0",
+  "description": "Versa Live Monitor — Manchester & London",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

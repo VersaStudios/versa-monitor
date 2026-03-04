@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Versa Live Monitor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      @font-face {
+        font-family: 'Brother1816';
+        src: url('brother1816-medium.otf') format('opentype');
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        background: #f0f0f0;
+        font-family: 'Brother1816', Arial, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 40px 20px 60px;
+      }
+
+      /* ── Access gate ── */
+      #access-box {
+        background: white; padding: 36px 44px; border-radius: 20px;
+        box-shadow: 0 0 16px rgba(0,0,0,0.12); text-align: center; width: 320px;
+        margin-top: 60px;
+      }
+      #access-box img { width: 140px; margin-bottom: 20px; }
+      #access-box h2 { font-size: 22px; margin-bottom: 6px; letter-spacing: 0.05em; text-transform: uppercase; }
+      #access-box p  { font-size: 14px; color: #888; margin-bottom: 16px; }
+      #access-box input {
+        width: 100%; padding: 14px 16px; border-radius: 12px;
+        border: 1.5px solid #d0d0d0; font-size: 18px;
+        font-family: inherit; outline: none; text-align: center;
+        letter-spacing: 0.2em;
+      }
+      #access-box input:focus { border-color: #1a1a1a; }
+      #access-box button {
+        width: 100%; margin-top: 14px; padding: 16px;
+        font-size: 18px; border-radius: 12px; cursor: pointer;
+        border: none; background: #1a1a1a; color: white;
+        font-family: inherit; letter-spacing: 0.05em;
+        transition: opacity 0.2s;
+      }
+      #access-box button:hover { opacity: 0.85; }
+      #codeError { color: #c00; margin-top: 10px; font-size: 14px; min-height: 1.2em; }
+
+      /* ── Monitor panel ── */
+      #monitor { display: none; width: 100%; max-width: 1200px; }
+
+      /* Header */
+      #monitorHeader {
+        display: flex; justify-content: space-between;
+        align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 16px;
+      }
+      #monitorHeader img { width: 120px; }
+
+      #livePill {
+        display: flex; align-items: center; gap: 8px;
+        background: white; padding: 8px 16px; border-radius: 999px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08); font-size: 14px; font-weight: bold;
+      }
+      #liveDot {
+        width: 10px; height: 10px; background: #4CAF50;
+        border-radius: 50%; animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+      #lastUpdated { font-size: 13px; color: #999; margin-top: 4px; }
+
+      /* ── Two column layout ── */
+      #sites {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+      }
+      @media (max-width: 800px) {
+        #sites { grid-template-columns: 1fr; }
+      }
+
+      /* Site panel */
+      .site-panel {}
+
+      .site-title {
+        font-size: 20px; font-weight: bold; letter-spacing: 0.06em;
+        text-transform: uppercase; margin-bottom: 12px;
+        display: flex; align-items: center; justify-content: space-between;
+      }
+
+      .site-status {
+        font-size: 13px; color: #888; font-weight: normal;
+        text-transform: none; letter-spacing: 0;
+      }
+
+      /* Tabs */
+      .tabs { display: flex; margin-bottom: 0; }
+      .tab {
+        padding: 9px 20px; cursor: pointer; font-family: inherit;
+        font-size: 14px; border: none; background: #ddd; color: #666;
+        border-radius: 10px 10px 0 0; transition: background 0.15s;
+      }
+      .tab.active { background: white; color: #1a1a1a; font-weight: bold; }
+
+      /* Table */
+      .table-wrap {
+        background: white; border-radius: 0 12px 12px 12px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1); overflow: hidden;
+      }
+      table { border-collapse: collapse; width: 100%; }
+      th, td {
+        padding: 12px 16px; border-bottom: 1px solid #f0f0f0;
+        text-align: left; white-space: nowrap; font-size: 14px;
+      }
+      th { background: #1a1a1a; color: white; font-size: 13px; letter-spacing: 0.04em; }
+      tr:last-child td { border-bottom: none; }
+      .empty-row td { text-align: center; color: #bbb; padding: 24px; font-size: 14px; }
+
+      .badge {
+        display: inline-block; background: #1a1a1a; color: white;
+        border-radius: 999px; font-size: 12px; padding: 2px 9px;
+        margin-left: 8px; vertical-align: middle;
+      }
+
+      .project-tag {
+        display: inline-block; background: #f0f0f0; color: #666;
+        border-radius: 6px; font-size: 12px; padding: 2px 8px;
+      }
+
+      /* Action buttons row */
+      .action-row {
+        display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;
+      }
+      .btn {
+        padding: 8px 14px; font-size: 13px; border-radius: 8px;
+        cursor: pointer; border: none; font-family: inherit; color: white;
+        transition: opacity 0.15s;
+      }
+      .btn:hover { opacity: 0.85; }
+      .btn-dark   { background: #1a1a1a; }
+      .btn-red    { background: #D9534F; }
+      .btn-green  { background: #4CAF50; }
+
+      /* Error state */
+      .site-error {
+        background: white; border-radius: 12px; padding: 24px;
+        text-align: center; color: #bbb; font-size: 14px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.08);
+      }
+
+      /* Config notice */
+      #configNotice {
+        background: #fff8e1; border: 1.5px solid #ffe082;
+        border-radius: 12px; padding: 16px 20px; margin-bottom: 24px;
+        font-size: 14px; color: #7a6000; width: 100%; max-width: 1200px;
+        display: none;
+      }
+      #configNotice strong { display: block; margin-bottom: 4px; }
+    </style>
+  </head>
+  <body>
+
+    <!-- Access gate -->
+    <div id="access-box">
+      <img src="Versa Logo.png" alt="Versa">
+      <h2>Live Monitor</h2>
+      <p>Enter access code to continue</p>
+      <input id="codeInput" type="password" placeholder="• • • •" maxlength="10">
+      <button onclick="checkCode()">Enter</button>
+      <div id="codeError"></div>
+    </div>
+
+    <!-- Config notice (shown if URLs not set) -->
+    <div id="configNotice">
+      <strong>⚠️ Site URLs not configured</strong>
+      Open this file and set <code>MANCHESTER_URL</code> and <code>LONDON_URL</code>
+      at the top of the script to your Railway deployment URLs.
+    </div>
+
+    <!-- Monitor -->
+    <div id="monitor">
+      <div id="monitorHeader">
+        <img src="Versa Logo.png" alt="Versa">
+        <div>
+          <div id="livePill"><span id="liveDot"></span> Live</div>
+          <div id="lastUpdated"></div>
+        </div>
+      </div>
+
+      <div id="sites">
+        <!-- Manchester -->
+        <div class="site-panel" id="panel-manchester">
+          <div class="site-title">
+            Manchester
+            <span class="site-status" id="status-manchester">Connecting…</span>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-green" onclick="exportCSV('manchester','current')">Export Current</button>
+            <button class="btn btn-dark"  onclick="exportCSV('manchester','history')">Export History</button>
+            <button class="btn btn-red"   onclick="clearAll('manchester')">Clear All</button>
+          </div>
+          <div class="tabs">
+            <button class="tab active" onclick="showTab('manchester','current')">
+              Signed In <span id="badge-manchester-current" class="badge">0</span>
+            </button>
+            <button class="tab" onclick="showTab('manchester','history')">
+              History <span id="badge-manchester-history" class="badge">0</span>
+            </button>
+          </div>
+          <div id="table-manchester-current" class="table-wrap"></div>
+          <div id="table-manchester-history" class="table-wrap" style="display:none"></div>
+        </div>
+
+        <!-- London -->
+        <div class="site-panel" id="panel-london">
+          <div class="site-title">
+            London
+            <span class="site-status" id="status-london">Connecting…</span>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-green" onclick="exportCSV('london','current')">Export Current</button>
+            <button class="btn btn-dark"  onclick="exportCSV('london','history')">Export History</button>
+            <button class="btn btn-red"   onclick="clearAll('london')">Clear All</button>
+          </div>
+          <div class="tabs">
+            <button class="tab active" onclick="showTab('london','current')">
+              Signed In <span id="badge-london-current" class="badge">0</span>
+            </button>
+            <button class="tab" onclick="showTab('london','history')">
+              History <span id="badge-london-history" class="badge">0</span>
+            </button>
+          </div>
+          <div id="table-london-current" class="table-wrap"></div>
+          <div id="table-london-history" class="table-wrap" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ── CONFIGURE THESE after deploying ─────────────────────
+      // Replace with your actual Railway URLs (no trailing slash)
+      const MANCHESTER_URL = 'https://YOUR-MANCHESTER-URL.up.railway.app';
+      const LONDON_URL     = 'https://YOUR-LONDON-URL.up.railway.app';
+      // ────────────────────────────────────────────────────────
+
+      const ACCESS_CODE = '1234';
+
+      const SITES = {
+        manchester: { url: MANCHESTER_URL, current: [], history: [] },
+        london:     { url: LONDON_URL,     current: [], history: [] }
+      };
+
+      // ── Access gate ──
+      document.getElementById('codeInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') checkCode();
+      });
+
+      function checkCode() {
+        if (document.getElementById('codeInput').value.trim() === ACCESS_CODE) {
+          document.getElementById('access-box').style.display = 'none';
+          document.getElementById('monitor').style.display = 'block';
+
+          if (MANCHESTER_URL.includes('YOUR-') || LONDON_URL.includes('YOUR-')) {
+            document.getElementById('configNotice').style.display = 'block';
+          }
+
+          initMonitor();
+        } else {
+          document.getElementById('codeError').textContent = 'Incorrect code.';
+        }
+      }
+
+      // ── Init: poll both sites every 10 seconds ──
+      function initMonitor() {
+        fetchAll();
+        setInterval(fetchAll, 10000);
+      }
+
+      async function fetchAll() {
+        await Promise.all([
+          fetchSite('manchester'),
+          fetchSite('london')
+        ]);
+        document.getElementById('lastUpdated').textContent =
+          'Last updated: ' + new Date().toLocaleTimeString('en-GB', { hour12: true });
+      }
+
+      async function fetchSite(site) {
+        const base = SITES[site].url;
+        const statusEl = document.getElementById(`status-${site}`);
+        try {
+          const [curRes, histRes] = await Promise.all([
+            fetch(`${base}/api/visitors`),
+            fetch(`${base}/api/history`)
+          ]);
+          SITES[site].current = await curRes.json();
+          SITES[site].history = await histRes.json();
+          statusEl.textContent = 'Online';
+          statusEl.style.color = '#4CAF50';
+          renderSite(site);
+        } catch (e) {
+          statusEl.textContent = 'Offline';
+          statusEl.style.color = '#D9534F';
+          showError(site);
+        }
+      }
+
+      function showError(site) {
+        ['current','history'].forEach(type => {
+          const el = document.getElementById(`table-${site}-${type}`);
+          el.innerHTML = `<div class="site-error">Could not connect to ${site} server.</div>`;
+        });
+      }
+
+      // ── Render ──
+      function renderSite(site) {
+        renderTable(site, 'current');
+        renderTable(site, 'history');
+      }
+
+      function renderTable(site, type) {
+        const data = SITES[site][type];
+        const el = document.getElementById(`table-${site}-${type}`);
+        document.getElementById(`badge-${site}-${type}`).textContent = data.length;
+
+        let html = '<table>';
+        if (type === 'current') {
+          html += '<thead><tr><th>Name</th><th>Project</th><th>Signed In</th><th></th></tr></thead><tbody>';
+          if (data.length === 0) {
+            html += '<tr class="empty-row"><td colspan="4">No one signed in.</td></tr>';
+          } else {
+            data.forEach(v => {
+              html += `<tr>
+                <td><strong>${escHtml(v.name)}</strong></td>
+                <td><span class="project-tag">${escHtml(v.project || '—')}</span></td>
+                <td>${formatTime(v.timeIn)}</td>
+                <td><button class="btn btn-red" style="padding:4px 10px;font-size:12px"
+                    onclick="manualSignOut('${site}','${escHtml(v.name)}')">Sign Out</button></td>
+              </tr>`;
+            });
+          }
+        } else {
+          html += '<thead><tr><th>Name</th><th>Project</th><th>In</th><th>Out</th></tr></thead><tbody>';
+          if (data.length === 0) {
+            html += '<tr class="empty-row"><td colspan="4">No history yet.</td></tr>';
+          } else {
+            data.forEach(v => {
+              html += `<tr>
+                <td><strong>${escHtml(v.name)}</strong></td>
+                <td><span class="project-tag">${escHtml(v.project || '—')}</span></td>
+                <td>${formatTime(v.timeIn)}</td>
+                <td>${formatTime(v.timeOut)}</td>
+              </tr>`;
+            });
+          }
+        }
+        html += '</tbody></table>';
+        el.innerHTML = html;
+      }
+
+      // ── Tabs ──
+      function showTab(site, tab) {
+        ['current','history'].forEach(t => {
+          document.getElementById(`table-${site}-${t}`).style.display = t === tab ? 'block' : 'none';
+        });
+        const panel = document.getElementById(`panel-${site}`);
+        panel.querySelectorAll('.tab').forEach((el, i) => {
+          el.classList.toggle('active', (i === 0 && tab === 'current') || (i === 1 && tab === 'history'));
+        });
+      }
+
+      // ── Manual sign out ──
+      async function manualSignOut(site, name) {
+        if (!confirm(`Sign out ${name} from ${site}?`)) return;
+        try {
+          await fetch(`${SITES[site].url}/api/signout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+          });
+          await fetchSite(site);
+        } catch (e) { alert('Could not reach server.'); }
+      }
+
+      // ── Clear all ──
+      async function clearAll(site) {
+        if (!confirm(`Clear all current sign-ins for ${site}?`)) return;
+        try {
+          await fetch(`${SITES[site].url}/api/clear`, { method: 'DELETE' });
+          await fetchSite(site);
+        } catch (e) { alert('Could not reach server.'); }
+      }
+
+      // ── Export CSV ──
+      function exportCSV(site, type) {
+        const data = SITES[site][type];
+        if (!data.length) { alert('Nothing to export.'); return; }
+
+        let csv = type === 'current'
+          ? 'Name,Project,Signed In At\r\n'
+          : 'Name,Project,Signed In At,Signed Out At\r\n';
+
+        data.forEach(v => {
+          const n = (v.name||'').replace(/"/g,'""');
+          const p = (v.project||'').replace(/"/g,'""');
+          csv += type === 'current'
+            ? `"${n}","${p}","${formatTime(v.timeIn)}"\r\n`
+            : `"${n}","${p}","${formatTime(v.timeIn)}","${formatTime(v.timeOut)}"\r\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `versa-${site}-${type}-${new Date().toISOString().slice(0,10)}.csv`;
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // ── Helpers ──
+      function formatTime(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        const day = String(d.getDate()).padStart(2,'0');
+        const mon = d.toLocaleString('en-GB', { month: 'short' });
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2,'0');
+        const ap = h >= 12 ? 'pm' : 'am';
+        h = h % 12 || 12;
+        return `${day} ${mon} ${h}:${m}${ap}`;
+      }
+
+      function escHtml(str) {
+        return String(str)
+          .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
+    </script>
+  </body>
+</html>
